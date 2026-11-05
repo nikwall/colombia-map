@@ -1,0 +1,77 @@
+{
+  "11001": {
+    "institutions": [
+      {
+        "name": "Alcaldía Mayor de Bogotá",
+        "hours": {
+          "place": "Secretaría General, Carrera 8 No. 10-65",
+          "lines": ["Monday to Friday: 7:00 a.m. to 4:30 p.m."]
+        },
+        "history": [
+          "1945: Acto Legislativo 01 provides for Bogotá to be organized as a Special District, outside the ordinary municipal regime.",
+          "1968: Decreto 3133 reforms the administrative organization of the Special District.",
+          "1988: Andrés Pastrana becomes the first mayor of Bogotá elected by popular vote.",
+          "1991: The new Constitution (article 322) makes Bogotá a Capital District with a special regime.",
+          "1993: Decreto Ley 1421 sets out the organic statute of the Capital District."
+        ],
+        "sources": [
+          { "label": "Bogotá city government (hours)", "url": "https://bogota.gov.co/servicios/entidad/secretaria-general-alcaldia-mayor-de-bogota" },
+          { "label": "Gaceta del Congreso 775 of 2016", "url": "https://www.redjurista.com/Compilaciones2018/gacetasCongreso/2016/gc_0775_2016.pdf" },
+          { "label": "CIDOB biography", "url": "https://www.cidob.org/lider-politico/andres-pastrana-arango" },
+          { "label": "Decreto 1421 of 1993", "url": "https://www.alcaldiabogota.gov.co/sisjur/normas/Norma1.jsp?i=9027" }
+        ],
+        "checked": "5 Nov 2026"
+      }
+    ]
+  },
+  "05001": {
+    "institutions": [
+      {
+        "name": "Alcaldía de Medellín",
+        "hours": {
+          "place": "Centro de Servicio a la Ciudadanía La Alpujarra, Calle 44 No. 52-165 (basement)",
+          "lines": ["Monday to Thursday: 7:30 a.m. to 5:00 p.m.", "Friday: 7:30 a.m. to 4:00 p.m."]
+        },
+        "history": [
+          "1616: The settlement of San Lorenzo de Aburrá is founded as one of seven new indigenous resguardos in the region.",
+          "1675: On 2 November the Villa de Nuestra Señora de la Candelaria de Medellín is established, after a royal cédula of 1674 granted the title of villa.",
+          "1826: Medellín becomes the capital of Antioquia.",
+          "1988: Juan Gómez Martínez wins the city's first mayoral election by popular vote.",
+          "2021: Acto Legislativo 01 of 14 July makes Medellín a Special District of Science, Technology and Innovation."
+        ],
+        "sources": [
+          { "label": "Alcaldía de Medellín (hours, Aug 2025)", "url": "https://www.medellin.gov.co/es/sala-de-prensa/noticias/el-viernes-22-de-agosto-habra-modificacion-en-horario-de-sedes-de-servicio-a-la-ciudadania-de-la-alcaldia-de-medellin/" },
+          { "label": "Alcaldía de Medellín (history)", "url": "https://www.medellin.gov.co/es/historia-y-simbolos-de-medellin/" },
+          { "label": "El Colombiano", "url": "https://www.elcolombiano.com/blogs/casillerodeletras/?p=10758" },
+          { "label": "Acto Legislativo 01 of 2021", "url": "https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=167388" }
+        ],
+        "checked": "5 Nov 2026"
+      }
+    ]
+  },
+  "76001": {
+    "institutions": [
+      {
+        "name": "Alcaldía de Santiago de Cali",
+        "hours": {
+          "place": "Oficina Principal de Atención al Ciudadano, CAM, basement 1, Avenida 2 Norte No. 10-70",
+          "lines": ["Monday to Friday: 8:00 a.m. to 4:30 p.m."]
+        },
+        "history": [
+          "1536: Santiago de Cali is founded, an act attributed to Sebastián de Belalcázar.",
+          "1908: Decreto 916 divides the country into 46 departments, with Cali as one of them.",
+          "1910: Decreto 340 of 16 April creates the Valle del Cauca department and names Santiago de Cali its capital.",
+          "1988: Mayors are elected by popular vote for the first time, from 13 March, after the constitutional reform of 1986.",
+          "2018: Ley 1933 of 1 August categorizes Cali as a Special Sports, Cultural, Tourism, Business and Services District."
+        ],
+        "sources": [
+          { "label": "Alcaldía de Cali (hours, Sep 2025)", "url": "https://www.cali.gov.co/publicaciones/189079/alcaldia-de-santiago-de-cali-ofrece-mas-canales-de-atencion-para-generar-mayor-cercania-con-la-ciudadania/" },
+          { "label": "Alcaldía de Cali (history)", "url": "https://www.cali.gov.co/informatica/publicaciones/106105/historia-de-cali/" },
+          { "label": "Alcaldía de Cali (mayors)", "url": "https://www.cali.gov.co/publicaciones/1340/nuestros-alcaldes-santiago-de-cali-tiene-470-aos/" },
+          { "label": "Ley 1933 of 2018", "url": "https://eventos.urosario.edu.co/sites/default/files/2022-10/ley-1933-del-01-de-agosto-de-2018.pdf" }
+        ],
+        "checked": "5 Nov 2026"
+      }
+    ]
+  }
+}
