@@ -1,0 +1,4 @@
+# Source lists with personal data and anything derived from them stay on this computer only.
+info_feed*
+~$*
+private/

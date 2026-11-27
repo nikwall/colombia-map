@@ -11,7 +11,19 @@ const TEXT = {
   close: 'Close',
   country: 'Whole country',
   noMatch: 'No municipality found',
-  key: (n, total) => `Click a municipality or search by name.<br><i></i>Information added: ${n} of ${total.toLocaleString('en-US')}`,
+  key: (n, total, churches) => `Click a municipality or search by name.<br><i></i>Information added: ${n} of ${total.toLocaleString('en-US')}`
+    + (churches ? `<br><b class="dot"></b>Church, location found <b class="dot ring"></b>approximate (${churches})` : ''),
+  churches: 'Churches',
+  showOnMap: 'Show on map',
+  osmEntry: 'OpenStreetMap entry',
+  listedAs: (name) => `Listed in OpenStreetMap as “${name}”.`,
+  lookedUp: 'The list names only the locality; the municipality was worked out from it.',
+  precision: {
+    osm: 'Location found in OpenStreetMap.',
+    'osm-partial': 'Location found in OpenStreetMap under a similar name.',
+    locality: (place) => `Approximate location: centre of ${place}.`,
+    town: 'Approximate location: town centre. The church itself is not in OpenStreetMap.',
+  },
   seatOnly: 'This municipality is newer than the boundary data, so the map shows its seat as a dot, not its borders.',
   noWebGL: 'This map needs WebGL, which this browser has turned off.',
   loadError: 'The map data could not be loaded. If you opened index.html directly, use "Start map.bat" instead.',
@@ -29,9 +41,12 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const panel = $('#panel');
 const places = new Map();   // code -> { code, name, dept, kind, lon, lat, bounds, seatOnly }
+const churchesByCode = new Map();   // code -> churches in that municipality
+const churchById = new Map();
 let content = {};
 let map;
 let selected = null;
+let selectedChurch = null;
 let hovered = null;
 let ready = false;
 let waiting = null;         // a search picked before the shapes finished loading
@@ -53,10 +68,17 @@ async function start() {
   } catch {
     return fail(TEXT.loadError);
   }
+  const churches = await fetch('data/churches.json').then((r) => (r.ok ? r.json() : [])).catch(() => []);
+  for (const church of churches) {
+    churchById.set(church.id, church);
+    if (!churchesByCode.has(church.code)) churchesByCode.set(church.code, []);
+    churchesByCode.get(church.code).push(church);
+  }
+  for (const list of churchesByCode.values()) list.sort((a, b) => a.name.localeCompare(b.name, 'es'));
 
   for (const feature of municipios.features) {
     const p = feature.properties;
-    p.has = hasContent(p.code) ? 1 : 0;
+    p.has = hasContent(p.code) || churchesByCode.has(p.code) ? 1 : 0;
     places.set(p.code, { ...p, lon: p.lx, lat: p.ly, bounds: boundsOf(feature.geometry) });
   }
   for (const s of seats) places.set(s.code, { ...s, seatOnly: true, has: hasContent(s.code) ? 1 : 0 });
@@ -84,21 +106,25 @@ async function start() {
   map.addControl(new CountryButton(), 'top-right');
   map.addControl(new maplibregl.AttributionControl({
     compact: true,
-    customAttribution: 'Boundaries: <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">DANE via geoBoundaries</a> (CC BY 4.0)',
+    customAttribution: 'Boundaries: <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">DANE via geoBoundaries</a> (CC BY 4.0)'
+      + (churches.length ? ' · Churches: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors' : ''),
   }));
 
   map.on('load', () => {
     addLayers(municipios, departamentos, seats);
+    addChurches(churches);
     prepareLabels(municipios, departamentos);
     wireMap();
     const whenDrawn = () => {   // labels and the key appear together with the shapes
       if (!map.isSourceLoaded('mun')) return;
       map.off('sourcedata', whenDrawn);
       ready = true;
+      map.resize();   // the page may have changed size while the data loaded
+      if (!waiting && !selected) map.fitBounds(COUNTRY, { padding: 24, duration: 0 });
       placeLabels();
       $('#status').hidden = true;
       const count = [...places.values()].filter((p) => p.has).length;
-      $('#key').innerHTML = TEXT.key(count, places.size);
+      $('#key').innerHTML = TEXT.key(count, places.size, churchById.size);
       $('#key').hidden = !panel.hidden;
       if (waiting) select(waiting);
     };
@@ -203,20 +229,49 @@ function addLayers(municipios, departamentos, seats) {
   });
 }
 
+function addChurches(churches) {
+  map.addSource('churches', {
+    type: 'geojson',
+    promoteId: 'id',
+    data: {
+      type: 'FeatureCollection',
+      features: churches.map((c) => ({
+        type: 'Feature',
+        properties: { id: c.id, code: c.code, found: c.precision.startsWith('osm') ? 1 : 0 },
+        geometry: { type: 'Point', coordinates: [c.lon, c.lat] },
+      })),
+    },
+  });
+  const chosen = ['boolean', ['feature-state', 'selected'], false];
+  const found = ['==', ['get', 'found'], 1];
+  map.addLayer({
+    id: 'church-dot',
+    type: 'circle',
+    source: 'churches',
+    paint: {
+      'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, 2.5, 8, 4, 12, 6, 15, 8],
+      'circle-color': ['case', chosen, css('--red-dark'), found, css('--red'), css('--map-land')],
+      'circle-stroke-color': ['case', chosen, css('--text'), found, css('--map-land'), css('--red')],
+      'circle-stroke-width': ['case', chosen, 2, found, 1, 1.5],
+    },
+  });
+}
+
 function wireMap() {
   const tip = $('#tip');
-  const interactive = ['seat-dot', 'mun-fill'];
+  const interactive = ['church-dot', 'seat-dot', 'mun-fill'].filter((id) => map.getLayer(id));
 
   map.on('mousemove', (event) => {
     const hit = map.queryRenderedFeatures(event.point, { layers: interactive })[0];
-    const code = hit ? hit.properties.code : null;
-    if (code !== hovered) {
-      setHover(code);
-      map.getCanvas().style.cursor = code ? 'pointer' : '';
-    }
-    if (!code) { tip.hidden = true; return; }
-    const place = places.get(code);
-    tip.innerHTML = `${esc(place.name)}<span>${esc(place.dept)}</span>`;
+    const church = hit && hit.layer.id === 'church-dot' ? churchById.get(hit.properties.id) : null;
+    const code = hit && !church ? hit.properties.code : null;
+    if (code !== hovered) setHover(code);
+    map.getCanvas().style.cursor = hit ? 'pointer' : '';
+    if (!hit) { tip.hidden = true; return; }
+    const place = places.get(church ? church.code : code);
+    tip.innerHTML = church
+      ? `${esc(church.name)}<span>${esc(church.locality ? `${church.locality}, ${place.name}` : place.name)}</span>`
+      : `${esc(place.name)}<span>${esc(place.dept)}</span>`;
     tip.hidden = false;
     const stage = map.getContainer();
     const flip = event.point.x > stage.clientWidth - 200;
@@ -226,8 +281,9 @@ function wireMap() {
 
   map.on('click', (event) => {
     const hit = map.queryRenderedFeatures(event.point, { layers: interactive })[0];
-    if (hit) select(hit.properties.code);
-    else deselect();
+    if (!hit) deselect();
+    else if (hit.layer.id === 'church-dot') select(hit.properties.code, hit.properties.id);
+    else select(hit.properties.code);
   });
 
   map.on('move', positionLabels);
@@ -252,21 +308,46 @@ function setSelected(code) {
   map.setFilter('mun-selected', ['==', ['get', 'code'], code || '']);
 }
 
-/* ---------- selecting a municipality ---------- */
+function setSelectedChurch(id) {
+  if (!map.getSource('churches')) return;
+  if (selectedChurch) map.setFeatureState({ source: 'churches', id: selectedChurch }, { selected: false });
+  selectedChurch = id;
+  if (id) map.setFeatureState({ source: 'churches', id }, { selected: true });
+}
 
-function select(code) {
+/* ---------- selecting a municipality or church ---------- */
+
+function select(code, churchId = null) {
   const place = places.get(code);
   if (!place) return;
   setSelected(code);
-  renderPanel(place);
+  setSelectedChurch(churchId);
+  renderPanel(place, churchId);
   panel.hidden = false;
   panel.scrollTop = 0;
   $('#key').hidden = true;
-  focusOn(place);
+  if (churchId) {
+    panel.querySelector(`[data-church="${churchId}"]`)?.scrollIntoView({ block: 'nearest' });
+    showChurch(churchId);
+  } else {
+    focusOn(place);
+  }
+}
+
+function showChurch(id) {
+  const church = churchById.get(id);
+  setSelectedChurch(id);
+  map.easeTo({
+    center: [church.lon, church.lat],
+    zoom: Math.max(map.getZoom(), church.precision.startsWith('osm') ? 14 : 12),
+    padding: viewPadding(),
+    duration: calm ? 0 : 800,
+  });
 }
 
 function deselect() {
   if (!selected && panel.hidden) return;
+  setSelectedChurch(null);
   setSelected(null);
   panel.hidden = true;
   $('#key').hidden = false;
@@ -293,9 +374,10 @@ function focusOn(place) {
   }
 }
 
-function renderPanel(place) {
+function renderPanel(place, churchId = null) {
   const entry = content[place.code];
   const institutions = hasContent(place.code) ? entry.institutions : [{ name: TEXT.localAdmin }];
+  const churches = churchesByCode.get(place.code) || [];
   const kicker = [place.dept !== place.name ? place.dept : '', place.kind !== 'Municipality' ? place.kind : '']
     .filter(Boolean).join(' · ');
 
@@ -305,16 +387,38 @@ function renderPanel(place) {
     <h2 tabindex="-1">${esc(place.name)}</h2>
     <p class="code">${esc(TEXT.code)} ${esc(place.code)}</p>
     ${place.seatOnly ? `<p class="note">${esc(TEXT.seatOnly)}</p>` : ''}
-    ${institutions.map(institutionBox).join('')}`;
+    ${institutions.map((item) => institutionBox(item, !churchId)).join('')}
+    ${churches.length ? `<h3 class="section">${esc(TEXT.churches)} (${churches.length})</h3>
+      ${churches.map((c) => churchBox(c, c.id === churchId)).join('')}` : ''}`;
   panel.querySelector('.close').addEventListener('click', deselect);
+  panel.querySelectorAll('[data-show]').forEach((button) =>
+    button.addEventListener('click', () => showChurch(button.dataset.show)));
 }
 
-function institutionBox(item) {
+function churchBox(church, open) {
+  const said = TEXT.precision[church.precision];
+  const precision = typeof said === 'function' ? said(church.locality) : said;
+  const osmName = church.osm_name && plain(church.osm_name) !== plain(church.name) ? TEXT.listedAs(church.osm_name) : '';
+  const osmLink = /^(node|way|relation)\/\d+$/.test(church.osm)
+    ? ` · <a href="https://www.openstreetmap.org/${church.osm}" target="_blank" rel="noopener">${esc(TEXT.osmEntry)}</a>` : '';
+  return `
+    <details class="box church" data-church="${esc(church.id)}"${open ? ' open' : ''}>
+      <summary><span>${esc(church.name)}${church.locality ? `<small>${esc(church.locality)}</small>` : ''}</span></summary>
+      <div class="body">
+        <p class="small">${esc(precision)}${osmName ? ` ${esc(osmName)}` : ''}${church.muni_looked_up ? ` ${esc(TEXT.lookedUp)}` : ''}</p>
+        <h3>${esc(TEXT.hours)}</h3>
+        <p class="missing">${esc(TEXT.missing)}</p>
+        <p class="actions"><button type="button" class="link" data-show="${esc(church.id)}">${esc(TEXT.showOnMap)}</button>${osmLink}</p>
+      </div>
+    </details>`;
+}
+
+function institutionBox(item, open = true) {
   const hours = item.hours;
   const missing = `<p class="missing">${esc(TEXT.missing)}</p>`;
   const sources = (item.sources || []).filter((s) => /^https?:\/\//.test(s.url));
   return `
-    <details class="box" open>
+    <details class="box"${open ? ' open' : ''}>
       <summary>${esc(item.name)}</summary>
       <div class="body">
         <h3>${esc(TEXT.hours)}</h3>

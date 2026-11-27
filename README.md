@@ -58,3 +58,23 @@ Two differences between the 2020 boundaries and the current code list:
   The land around that dot still belongs to the neighbouring polygons.
 
 The map library is [MapLibre GL JS](https://maplibre.org/) 4.7.1 (BSD-3-Clause), stored in `vendor/`.
+
+## Churches
+
+`data/churches.json` holds churches only: name, locality, municipality, coordinates and how precisely each is
+placed. It is built from a source list of people that never leaves this computer:
+
+- `info_feed.xlsx` and everything in `private/` are git-ignored. `private/assignments.tsv` is the hand-read
+  list of parish assignments, `private/matches.csv` links each source row to its church, and
+  `private/match_report.md` summarizes the result.
+- `tools/match_churches.py` places each church. It uses the OpenStreetMap church with the same name inside the
+  stated municipality. When there is none, it uses the named locality (via Nominatim) or the municipal seat,
+  and says so in the church's box. An assignment with no town given is left off the map, even when OSM has a
+  church of that name elsewhere in the department.
+- Only church and place names go to OpenStreetMap services, never people's names.
+- Church locations from OpenStreetMap are © OpenStreetMap contributors (ODbL). If `churches.json` is
+  published, it must be offered under the ODbL too.
+
+```bash
+python tools/match_churches.py . info_feed.xlsx
+```
